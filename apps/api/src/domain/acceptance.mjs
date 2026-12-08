@@ -1,4 +1,4 @@
-/** 注文確定時の検査（BR-1〜4, BR-11, BR-12） */
+/** 注文確定時の検査（BR-1〜4, BR-11〜15） */
 
 const MAX_PIZZA_PER_ORDER = 10;
 
@@ -61,5 +61,41 @@ export function assertDeliveryArea(postalCode, areas) {
 /** BR-2: 配達時の最低注文金額 */
 export function assertMinimumOrder(subtotal, minimum) {
   if (subtotal < minimum) return { ok: false, error: "below_minimum_order" };
+  return { ok: true };
+}
+
+/** BR-13: 代引きは配達のみ */
+export function assertPaymentForFulfillment(fulfillment, paymentMethod) {
+  if (fulfillment === "pickup" && paymentMethod === "cash_on_delivery") {
+    return { ok: false, error: "cod_requires_delivery" };
+  }
+  return { ok: true };
+}
+
+/** BR-14: 配達先の連絡先 */
+export function assertDeliveryContact(body) {
+  if (body.fulfillment !== "delivery") return { ok: true };
+  const postalCode = body.postalCode?.trim();
+  const address = body.address?.trim();
+  const phone = body.phone?.trim();
+  if (!postalCode || !address || !phone) {
+    return { ok: false, error: "delivery_contact_required" };
+  }
+  return { ok: true };
+}
+
+/**
+ * BR-15: トッピングはピザのみ
+ * @param {{ menuItemId: string, toppingIds?: string[] }[]} lines
+ * @param {Map<string, { category: string }>} menuItems
+ */
+export function assertToppingsOnPizzaOnly(lines, menuItems) {
+  for (const line of lines) {
+    if ((line.toppingIds?.length ?? 0) === 0) continue;
+    const menu = menuItems.get(line.menuItemId);
+    if (!menu || menu.category !== "pizza") {
+      return { ok: false, error: "toppings_pizza_only" };
+    }
+  }
   return { ok: true };
 }

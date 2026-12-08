@@ -21,10 +21,16 @@
 | 配達エリア | 配達を受け付ける郵便番号の一覧 |
 | メニュー項目 | 注文可能な商品（`pizza` / `side` / `drink`） |
 | 販売状態 | `on_sale` / `sold_out` / `retired` |
-| トッピング | ピザへの追加具材 |
+| トッピング | ピザへの追加具材（サイド・ドリンクには付けられない） |
+| 受け渡し方法 | `delivery`（配達）または `pickup`（店舗受取） |
+| 支払方法 | `card`（事前決済）または `cash_on_delivery`（代引き・配達のみ） |
+| 配達料 | 配達時に加算。既定 300 円（BR-3） |
+| 予約時刻 | `asap` または ISO 時刻。いずれも営業時間内であること（BR-11） |
 | 注文（Order） | 顧客が確定した購入記録 |
-| 注文状態 | `received` → `accepted` → `baking` → `ready` → `out_for_delivery` or `picked_up` → `delivered` |
-| 配達 | 注文と配達員の割当 |
+| 注文状態 | `received` → `accepted` → `baking` → `ready` → `out_for_delivery` or `picked_up` → `delivered`（図は [README](README.md#注文状態)） |
+| 配達 | 配達員への割当と `out_for_delivery` 中の住所表示 |
+| 店舗の品切れ切替 | 店舗スタッフが `on_sale` ↔ `sold_out`（BR-4） |
+| 管理者の販売終了 | 管理者がメニューを `retired`（BR-4） |
 
 ## 業務ルール（BR）
 
@@ -40,7 +46,10 @@
 | BR-8 | 配達員は担当中の配達だけ参照 |
 | BR-9 | 完了後は配達員から住所・電話を見せない |
 | BR-10 | 代引きは受領額が合計と一致しないと完了不可 |
-| BR-11 | 営業時間外は `asap` 不可 |
+| BR-11 | 営業時間外の注文は不可（`asap` も予約時刻も店舗の営業時間内） |
 | BR-12 | 1 注文のピザは合計 10 枚まで |
+| BR-13 | 代引き（`cash_on_delivery`）は配達のみ。店舗受取では使えない |
+| BR-14 | 配達は郵便番号・住所・電話が必須 |
+| BR-15 | トッピングはピザ明細にだけ付けられる |
 
 設計の固定説明は [`docs/adr/`](docs/adr/) を参照。

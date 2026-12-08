@@ -5,12 +5,17 @@
   "scripts": {
     "dev": "node src/pizza-delivery.mjs",
     "db:migrate": "node scripts/db-migrate.mjs",
+    "db:ping": "node scripts/db-ping.mjs",
     "seed": "node scripts/seed.mjs",
     "generate:catalog": "node scripts/generate-franchise-catalog.mjs && node scripts/generate-postal-areas.mjs",
     "start": "node apps/api/src/server.mjs",
     "test": "node --test tests/unit/*.test.mjs",
+    "test:all": "node --test tests/unit/*.test.mjs tests/integration/*.test.mjs",
     "test:crewent": "node --test tests/crewent/*.test.mjs",
     "test:integration": "node --test tests/integration/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=22.5.0"
   },
   "dependencies": {
     "@hono/node-server": "^1.14.0",

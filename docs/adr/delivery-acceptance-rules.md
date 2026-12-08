@@ -4,7 +4,7 @@ Status: Accepted
 
 ## Context
 
-配達注文の妥当性（BR-1, BR-2, BR-11, BR-12）。
+配達注文の妥当性（BR-1, BR-2, BR-11, BR-12）。受け渡し・支払・連絡先・トッピング付けは [order-fulfillment-and-payment.md](order-fulfillment-and-payment.md)（BR-13〜15）。
 
 ## Decision
 

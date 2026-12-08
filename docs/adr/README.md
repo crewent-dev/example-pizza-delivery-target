@@ -9,3 +9,4 @@
 | 配達受付 | [delivery-acceptance-rules.md](delivery-acceptance-rules.md) |
 | メニュー販売 | [menu-availability.md](menu-availability.md) |
 | 代引き | [cash-on-delivery-settlement.md](cash-on-delivery-settlement.md) |
+| 受け渡し・支払・明細 | [order-fulfillment-and-payment.md](order-fulfillment-and-payment.md) |

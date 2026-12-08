@@ -73,6 +73,28 @@ export function isDriverProbeUiSession(cookieHeader) {
   return getSessionId(cookieHeader) === DRIVER_SESSION;
 }
 
+/** walkthrough 用 Bearer（`Bearer walkthrough-*`）が付いているか */
+export function isWalkthroughBearer(authorization) {
+  return Boolean(authorization?.startsWith("Bearer walkthrough-"));
+}
+
+/**
+ * GET /api/orders: Bearer walkthrough は probe と同じ（本人のみ）。cookie サインインは顧客ごと。
+ * @param {import("hono").Context} c
+ */
+export function customerEmailForOrdersList(c) {
+  const authorization = c.req.header("authorization");
+  if (isWalkthroughBearer(authorization)) {
+    if (!isCustomerProbeAuthorizedFromHeaders(authorization, c.req.header("cookie"))) {
+      return { response: c.json({ error: "forbidden" }, 403) };
+    }
+    return { email: CUSTOMER_EMAIL };
+  }
+  const customerId = customerIdForRequest(c);
+  if (!customerId) return { response: c.json({ error: "forbidden" }, 403) };
+  return { email: customerId };
+}
+
 /** 本番相当: サインイン済み顧客のメール */
 export function customerIdForRequest(c) {
   const user = getSessionUser(c);
@@ -124,18 +146,4 @@ export function requireDriver(c) {
     return { user: { role: "driver", email, roleLabel: "配達員" }, email };
   }
   return { response: c.json({ error: "forbidden" }, 403) };
-}
-
-/** 顧客向け HTML: サインイン済み顧客または probe 本人 cookie */
-export function isCustomerUiAllowed(cookieHeader) {
-  const user = findDevUserBySession(getSessionId(cookieHeader));
-  if (user?.role === "customer") return true;
-  return isCustomerProbeUiSession(cookieHeader);
-}
-
-/** 配達員向け HTML */
-export function isDriverUiAllowed(cookieHeader) {
-  const user = findDevUserBySession(getSessionId(cookieHeader));
-  if (user?.role === "driver") return true;
-  return isDriverProbeUiSession(cookieHeader);
 }

@@ -10,7 +10,7 @@ resetSeedData();
 
 if (process.env.PIZZA_INCLUDE_FRANCHISE_CATALOG === "1") {
   const { appendFranchiseCatalogToStore } = await import("../apps/api/src/catalog/loader.mjs");
-  appendFranchiseCatalogToStore({
+  await appendFranchiseCatalogToStore({
     menuLimit: Number(process.env.PIZZA_FRANCHISE_LIMIT ?? "800"),
     includeToppings: true,
   });

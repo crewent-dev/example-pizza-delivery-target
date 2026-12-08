@@ -1,15 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createOrder, resetSeedData } from "../../apps/api/src/store.mjs";
-
-/** タイムゾーンに依存しないローカル正午（ISO Z ではなく） */
-function localNoonDesiredTime() {
-  const d = new Date();
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}T12:00:00`;
-}
+import { localNoonDesiredTime } from "../helpers/fixtures.mjs";
 
 test("BR-2: delivery below minimum is rejected", () => {
   resetSeedData();
@@ -49,4 +41,54 @@ test("pickup skips delivery area and minimum checks", () => {
   });
   assert.equal(result.error, undefined);
   assert.equal(result.order?.fulfillment, "pickup");
+});
+
+test("BR-13: pickup with cod is rejected", () => {
+  resetSeedData();
+  const result = createOrder("customer@pizza-delivery.local", {
+    fulfillment: "pickup",
+    paymentMethod: "cash_on_delivery",
+    desiredTime: localNoonDesiredTime(),
+    lines: [{ menuItemId: "pizza-1", size: "M", quantity: 1, toppingIds: [] }],
+  });
+  assert.equal(result.error, "cod_requires_delivery");
+});
+
+test("BR-14: delivery without phone is rejected", () => {
+  resetSeedData();
+  const result = createOrder("customer@pizza-delivery.local", {
+    fulfillment: "delivery",
+    paymentMethod: "card",
+    postalCode: "1000001",
+    address: "東京都",
+    desiredTime: localNoonDesiredTime(),
+    lines: [{ menuItemId: "pizza-1", size: "M", quantity: 2, toppingIds: [] }],
+  });
+  assert.equal(result.error, "delivery_contact_required");
+});
+
+test("BR-14: trimmed postal code passes delivery area", () => {
+  resetSeedData();
+  const result = createOrder("customer@pizza-delivery.local", {
+    fulfillment: "delivery",
+    paymentMethod: "card",
+    postalCode: " 1000001 ",
+    address: " 東京都 ",
+    phone: " 090-0000-0000 ",
+    desiredTime: localNoonDesiredTime(),
+    lines: [{ menuItemId: "pizza-1", size: "M", quantity: 2, toppingIds: [] }],
+  });
+  assert.equal(result.error, undefined);
+  assert.equal(result.order?.postalCode, "1000001");
+});
+
+test("BR-15: toppings on side item rejected", () => {
+  resetSeedData();
+  const result = createOrder("customer@pizza-delivery.local", {
+    fulfillment: "pickup",
+    paymentMethod: "card",
+    desiredTime: localNoonDesiredTime(),
+    lines: [{ menuItemId: "side-1", quantity: 1, toppingIds: ["top-1"] }],
+  });
+  assert.equal(result.error, "toppings_pizza_only");
 });
