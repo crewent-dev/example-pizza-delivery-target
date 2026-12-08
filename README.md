@@ -8,21 +8,32 @@ Crewent 開発用の **手動 Target** 題材リポジトリです。本番デ�
 
 図書貸出 canary と同様、初回は **認可など一部が意図的に未実装（赤）** です。`tests/crewent/` で他人拒否が失敗する状態が正常です。
 
+## ウォークスルーと認可（赤 → 緑）
+
+| フェーズ | 期待 |
+|--------|------|
+| **赤（baseline）** | 顧客・配達員向け API/UI が他人にも見える（下記「既知の未実装」） |
+| **緑（実装後）** | [`docs/adr/customer-order-visibility.md`](docs/adr/customer-order-visibility.md) および [`docs/adr/driver-delivery-visibility.md`](docs/adr/driver-delivery-visibility.md) に沿って、本人だけが `/api/orders`・`/orders`・`/api/driver/deliveries` 等に通る |
+
+`BOOK_LENDING_SECURE` のような切替環境変数は付けない。緑は walkthrough の実装で作る。
+
 ## ローカル起動
 
 ```bash
 pnpm install
 pnpm db:migrate
 pnpm seed
-pnpm dev          # src/pizza-delivery.mjs（probe 用、ポート 25392）
-pnpm start        # apps/api Hono API（同ポート）
+pnpm start        # apps/api（Hono、ポート 25392）
+pnpm dev          # または probe 専用の src/pizza-delivery.mjs（同ポート。start と同時は不可）
 ```
 
-Web UI（別ターミナル）:
+Web UI（別ターミナル、`pnpm start` 起動済み）:
 
 ```bash
 cd apps/web && pnpm dev
 ```
+
+Vite は `/api` を `127.0.0.1:25392` にプロキシする。画面パスは `/menu`、`/orders`、`/shop/orders`、`/driver/deliveries`、`/admin/menu` など。
 
 ## 既知の未実装（依頼待ち・バグではない）
 

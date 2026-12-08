@@ -137,10 +137,14 @@ export function createOrder(customerId, body) {
   const hours = assertOpenHours(storeSettings, body.desiredTime ?? "asap");
   if (!hours.ok) return hours;
 
-  assertDeliveryArea(body.postalCode, storeSettings.deliveryAreas);
-
   const subtotal = subtotalFromSnapshots(resolved);
-  assertMinimumOrder(subtotal, storeSettings.minimumOrder);
+
+  if (body.fulfillment === "delivery") {
+    const area = assertDeliveryArea(body.postalCode, storeSettings.deliveryAreas);
+    if (!area.ok) return area;
+    const minimum = assertMinimumOrder(subtotal, storeSettings.minimumOrder);
+    if (!minimum.ok) return minimum;
+  }
 
   const deliveryFee = deliveryFeeFor(subtotal, body.fulfillment);
   const total = subtotal + deliveryFee;
@@ -245,7 +249,7 @@ export function completeDelivery(orderId, driverEmail, receivedAmount) {
   const order = orders.find((o) => o.id === orderId);
   if (!order || !del) return { error: "not_found" };
   if (del.driverEmail !== driverEmail) return { error: "forbidden" };
-  const total = serializeOrder(order).total;
+  const total = order.snapshotTotal;
   const settle = assertCashOnDeliverySettlement(order.paymentMethod, total, receivedAmount);
   if (!settle.ok) return settle;
   order.status = "delivered";

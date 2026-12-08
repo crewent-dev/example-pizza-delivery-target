@@ -1,0 +1,5 @@
+{
+  "name": "@pizza-delivery/api",
+  "private": true,
+  "type": "module"
+}

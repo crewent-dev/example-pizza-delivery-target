@@ -1,6 +1,6 @@
 {
   "name": "pizza-delivery-target",
-  "private": false,
+  "private": true,
   "type": "module",
   "scripts": {
     "dev": "node src/pizza-delivery.mjs",
