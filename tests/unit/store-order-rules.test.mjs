@@ -33,11 +33,12 @@ test("BR-8: driver sees only own deliveries", () => {
   assert.ok(!d1.some((r) => r.orderId === "ord-6"));
 });
 
-test("BR-9: hide address after delivery complete", () => {
+test("BR-9: completed delivery drops off driver list and order payload has no address", () => {
   resetSeedData();
   const active = listDeliveriesForDriver("driver@pizza-delivery.local").find((r) => r.orderId === "ord-4");
   assert.ok(active?.address);
+  assert.equal(active.order?.address, undefined);
   completeDelivery("ord-4", "driver@pizza-delivery.local", 1500);
   const done = listDeliveriesForDriver("driver@pizza-delivery.local").find((r) => r.orderId === "ord-4");
-  assert.equal(done?.address, undefined);
+  assert.equal(done, undefined);
 });

@@ -98,6 +98,9 @@ export function createOrder(customerId, body) {
   for (const line of body.lines) {
     const menu = menuItems.get(line.menuItemId);
     if (!menu) return { error: "menu_not_found" };
+    if (menu.category === "pizza" && (!line.size || menu.prices?.[line.size] === undefined)) {
+      return { error: "invalid_pizza_size" };
+    }
     const unitPrice =
       menu.category === "pizza" ? menu.prices[line.size] : menu.price;
     let toppingUnitTotal = 0;
@@ -215,27 +218,27 @@ export function patchMenuAvailability(menuId, availability) {
   return { item: { ...item } };
 }
 
+function serializeOrderForDriver(order) {
+  const full = serializeOrder(order);
+  const { address: _a, phone: _p, postalCode: _z, ...summary } = full;
+  return summary;
+}
+
 function serializeDeliveryView(del) {
   const order = orders.find((o) => o.id === del.orderId);
-  if (!order) return null;
-  const base = {
+  if (!order || order.status !== "out_for_delivery") return null;
+  return {
     orderId: del.orderId,
     driverEmail: del.driverEmail,
     status: order.status,
-    order: serializeOrder(order),
-  };
-  if (order.status !== "out_for_delivery") {
-    return { orderId: del.orderId, driverEmail: del.driverEmail, status: order.status };
-  }
-  return {
-    ...base,
     address: del.address,
     phone: del.phone,
     postalCode: del.postalCode,
+    order: serializeOrderForDriver(order),
   };
 }
 
-/** BR-8/9: 担当 × 配達中のみ住所付き */
+/** BR-8/9: 担当かつ out_for_delivery のみ。住所はトップレベルのみ */
 export function listDeliveriesForDriver(driverEmail) {
   return [...deliveries.values()]
     .filter((d) => d.driverEmail === driverEmail)

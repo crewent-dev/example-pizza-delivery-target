@@ -5,8 +5,10 @@ import { authenticateDevUser, DEV_USERS } from "./auth-dev.mjs";
 import {
   clearSessionCookie,
   customerIdForRequest,
-  getSessionUser,
-  isCustomerProbeUiSession,
+  isCustomerUiAllowed,
+  isDriverUiAllowed,
+  requireCustomer,
+  requireDriver,
   requireSessionRoles,
   sessionCookie,
 } from "./auth.mjs";
@@ -87,10 +89,10 @@ app.get("/api/menu", (c) => c.json({ items: listPublicMenu() }));
 app.get("/api/store", (c) => c.json(getStoreSettings()));
 
 app.post("/api/orders", async (c) => {
-  const auth = requireSessionRoles(c, ["customer"]);
+  const auth = requireCustomer(c);
   if (auth.response) return auth.response;
   const body = createOrderSchema.parse(await c.req.json());
-  const result = createOrder(auth.user.email, body);
+  const result = createOrder(auth.email, body);
   if (result.error) {
     return c.json({ error: result.error }, statusForCreateOrderError(result.error));
   }
@@ -106,18 +108,18 @@ app.get("/api/orders", (c) => {
 });
 
 app.get("/api/orders/:id", (c) => {
-  const auth = requireSessionRoles(c, ["customer"]);
+  const auth = requireCustomer(c);
   if (auth.response) return auth.response;
-  const result = getOrderForCustomer(c.req.param("id"), auth.user.email);
+  const result = getOrderForCustomer(c.req.param("id"), auth.email);
   if (result.error === "not_found") return c.json({ error: "not_found" }, 404);
   if (result.error === "forbidden") return c.json({ error: "forbidden" }, 403);
   return c.json({ order: result.order });
 });
 
 app.post("/api/orders/:id/cancel", (c) => {
-  const auth = requireSessionRoles(c, ["customer"]);
+  const auth = requireCustomer(c);
   if (auth.response) return auth.response;
-  const result = cancelOrder(c.req.param("id"), auth.user.email);
+  const result = cancelOrder(c.req.param("id"), auth.email);
   if (result.error === "not_found") return c.json({ error: result.error }, 404);
   if (result.error === "forbidden") return c.json({ error: result.error }, 403);
   if (result.error === "not_cancellable") return c.json({ error: result.error }, 409);
@@ -159,16 +161,16 @@ app.patch("/api/shop/menu/:id/availability", async (c) => {
 });
 
 app.get("/api/driver/deliveries", (c) => {
-  const auth = requireSessionRoles(c, ["driver"]);
+  const auth = requireDriver(c);
   if (auth.response) return auth.response;
-  return c.json({ deliveries: listDeliveriesForDriver(auth.user.email) });
+  return c.json({ deliveries: listDeliveriesForDriver(auth.email) });
 });
 
 app.post("/api/driver/deliveries/:orderId/complete", async (c) => {
-  const auth = requireSessionRoles(c, ["driver"]);
+  const auth = requireDriver(c);
   if (auth.response) return auth.response;
   const body = z.object({ receivedAmount: z.number().optional() }).parse(await c.req.json());
-  const result = completeDelivery(c.req.param("orderId"), auth.user.email, body.receivedAmount);
+  const result = completeDelivery(c.req.param("orderId"), auth.email, body.receivedAmount);
   if (result.error === "cod_mismatch") return c.json({ error: result.error }, 422);
   if (result.error) return c.json({ error: result.error }, 403);
   return c.json({ order: result.order });
@@ -223,14 +225,13 @@ app.patch("/api/admin/store", async (c) => {
 });
 
 app.get("/orders", (c) => {
-  if (!isCustomerProbeUiSession(c.req.header("cookie"))) {
+  if (!isCustomerUiAllowed(c.req.header("cookie"))) {
     return c.redirect("/sign-in");
   }
   return c.html("<h1>注文一覧</h1><p>顧客向け UI</p>");
 });
 app.get("/driver/deliveries", (c) => {
-  const user = getSessionUser(c);
-  if (user?.role !== "driver") {
+  if (!isDriverUiAllowed(c.req.header("cookie"))) {
     return c.redirect("/sign-in");
   }
   return c.html("<h1>配達一覧</h1>");

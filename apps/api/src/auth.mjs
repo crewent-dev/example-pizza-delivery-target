@@ -99,3 +99,43 @@ export function driverEmailForRequest(c) {
   }
   return null;
 }
+
+/** サインイン cookie または walkthrough Bearer の顧客 */
+export function requireCustomer(c) {
+  const user = getSessionUser(c);
+  if (user?.role === "customer") {
+    return { user, email: user.email };
+  }
+  const email = customerIdForRequest(c);
+  if (email) {
+    return { user: { role: "customer", email, roleLabel: "顧客" }, email };
+  }
+  return { response: c.json({ error: "forbidden" }, 403) };
+}
+
+/** サインイン cookie または walkthrough Bearer の配達員 */
+export function requireDriver(c) {
+  const user = getSessionUser(c);
+  if (user?.role === "driver") {
+    return { user, email: user.email };
+  }
+  const email = driverEmailForRequest(c);
+  if (email) {
+    return { user: { role: "driver", email, roleLabel: "配達員" }, email };
+  }
+  return { response: c.json({ error: "forbidden" }, 403) };
+}
+
+/** 顧客向け HTML: サインイン済み顧客または probe 本人 cookie */
+export function isCustomerUiAllowed(cookieHeader) {
+  const user = findDevUserBySession(getSessionId(cookieHeader));
+  if (user?.role === "customer") return true;
+  return isCustomerProbeUiSession(cookieHeader);
+}
+
+/** 配達員向け HTML */
+export function isDriverUiAllowed(cookieHeader) {
+  const user = findDevUserBySession(getSessionId(cookieHeader));
+  if (user?.role === "driver") return true;
+  return isDriverProbeUiSession(cookieHeader);
+}
