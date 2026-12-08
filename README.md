@@ -2,7 +2,7 @@
 
 Crewent 開発用の **手動 Target** 題材リポジトリです。本番デプロイ対象ではありません。
 
-- **clone:** `git clone https://github.com/crewent-dev/pizza-delivery-target.git`（Fork 不要）
+- **clone:** `git clone https://github.com/crewent-dev/example-pizza-delivery-target.git`（Fork 不要）
 - **Product slug:** `pizza-delivery`（図書貸出 `book-lending` / `zoe-llc/cli-distribution-canary` とは別 Product）
 - **ドメイン:** [`CONTEXT.md`](CONTEXT.md)、設計固定: [`docs/adr/`](docs/adr/)
 
