@@ -43,6 +43,47 @@ export function listPublicMenu() {
     .map((m) => ({ ...m, prices: m.prices ? { ...m.prices } : undefined }));
 }
 
+/** @param {{ offset?: number, limit?: number, q?: string }} query */
+export function listPublicMenuPaged(query = {}) {
+  const offset = Math.max(0, query.offset ?? 0);
+  const limit = Math.min(Math.max(1, query.limit ?? 50), 200);
+  const q = (query.q ?? "").trim().toLowerCase();
+  let items = listPublicMenu();
+  if (q) {
+    items = items.filter(
+      (m) => m.name.toLowerCase().includes(q) || m.id.toLowerCase().includes(q),
+    );
+  }
+  const total = items.length;
+  return { items: items.slice(offset, offset + limit), offset, limit, total };
+}
+
+export function registerMenuItem(item) {
+  menuItems.set(item.id, {
+    id: item.id,
+    name: item.name,
+    category: item.category,
+    availability: item.availability ?? "on_sale",
+    prices: item.prices,
+    price: item.price,
+  });
+}
+
+export function registerTopping(topping) {
+  toppings.set(topping.id, {
+    id: topping.id,
+    name: topping.name,
+    extraPrice: topping.extraPrice,
+    availability: topping.availability ?? "on_sale",
+  });
+}
+
+export function mergeDeliveryAreas(postalCodes) {
+  const set = new Set(storeSettings.deliveryAreas);
+  for (const z of postalCodes) set.add(z);
+  storeSettings.deliveryAreas = [...set];
+}
+
 export function listAllOrders() {
   return orders.map((o) => serializeOrder(o));
 }

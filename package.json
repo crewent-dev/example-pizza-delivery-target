@@ -6,9 +6,11 @@
     "dev": "node src/pizza-delivery.mjs",
     "db:migrate": "node scripts/db-migrate.mjs",
     "seed": "node scripts/seed.mjs",
+    "generate:catalog": "node scripts/generate-franchise-catalog.mjs && node scripts/generate-postal-areas.mjs",
     "start": "node apps/api/src/server.mjs",
     "test": "node --test tests/unit/*.test.mjs",
-    "test:crewent": "node --test tests/crewent/*.test.mjs"
+    "test:crewent": "node --test tests/crewent/*.test.mjs",
+    "test:integration": "node --test tests/integration/*.test.mjs"
   },
   "dependencies": {
     "@hono/node-server": "^1.14.0",

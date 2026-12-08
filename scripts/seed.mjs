@@ -8,6 +8,14 @@ import { resetSeedData } from "../apps/api/src/store.mjs";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 resetSeedData();
 
+if (process.env.PIZZA_INCLUDE_FRANCHISE_CATALOG === "1") {
+  const { appendFranchiseCatalogToStore } = await import("../apps/api/src/catalog/loader.mjs");
+  appendFranchiseCatalogToStore({
+    menuLimit: Number(process.env.PIZZA_FRANCHISE_LIMIT ?? "800"),
+    includeToppings: true,
+  });
+}
+
 const accounts = DEV_USERS.map((u) => ({
   role: u.role,
   email: u.email,

@@ -37,6 +37,7 @@ function PageShell({ title, user, onSignOut, children }) {
       ) : null}
       <nav className="nav">
         <a href="/menu">メニュー</a>
+        <a href="/catalog/franchise">フランチャイズカタログ</a>
         <a href="/sign-in">サインイン</a>
         {user?.role === "customer" ? (
           <>
@@ -138,6 +139,86 @@ function SignInPage({ onSignedIn }) {
         </>
       ) : null}
     </div>
+  );
+}
+
+function FranchiseCatalogPage({ user, onSignOut }) {
+  const [meta, setMeta] = useState(null);
+  const [page, setPage] = useState(null);
+  const [offset, setOffset] = useState(0);
+  const [q, setQ] = useState("");
+  const limit = 25;
+
+  useEffect(() => {
+    apiJson("/api/catalog/franchise/meta").then(setMeta);
+  }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams({ offset: String(offset), limit: String(limit) });
+    if (q.trim()) params.set("q", q.trim());
+    apiJson(`/api/catalog/franchise/menu?${params}`).then(setPage);
+  }, [offset, q]);
+
+  return (
+    <PageShell title="フランチャイズカタログ（参照）" user={user} onSignOut={onSignOut}>
+      {meta ? (
+        <p className="muted">
+          ピザ {meta.pizzaTotal} 件 / サイド {meta.sides} / ドリンク {meta.drinks} / トッピング{" "}
+          {meta.toppings}
+        </p>
+      ) : null}
+      <form
+        className="inline-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setOffset(0);
+        }}
+      >
+        <input
+          type="search"
+          placeholder="名前・ID で検索"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+        <button type="submit" className="btn">
+          検索
+        </button>
+      </form>
+      {page ? (
+        <>
+          <p className="muted">
+            {page.offset + 1}–{Math.min(page.offset + page.limit, page.total)} / {page.total}
+          </p>
+          <ul>
+            {page.items.map((item) => (
+              <li key={item.id}>
+                {item.name} — {item.availability}（{item.prices?.M ?? item.price}円〜）
+              </li>
+            ))}
+          </ul>
+          <div className="nav">
+            <button
+              type="button"
+              className="btn"
+              disabled={offset <= 0}
+              onClick={() => setOffset(Math.max(0, offset - limit))}
+            >
+              前へ
+            </button>
+            <button
+              type="button"
+              className="btn"
+              disabled={offset + limit >= page.total}
+              onClick={() => setOffset(offset + limit)}
+            >
+              次へ
+            </button>
+          </div>
+        </>
+      ) : (
+        <p className="muted">読み込み中…</p>
+      )}
+    </PageShell>
   );
 }
 
@@ -354,6 +435,9 @@ function RouteContent({ path, user, onSignedIn, onSignOut }) {
   }
   if (path === "/menu" || path === "/") {
     return <MenuPage user={user} onSignOut={onSignOut} />;
+  }
+  if (path === "/catalog/franchise") {
+    return <FranchiseCatalogPage user={user} onSignOut={onSignOut} />;
   }
   if (!user) {
     return <SignInPage onSignedIn={onSignedIn} />;

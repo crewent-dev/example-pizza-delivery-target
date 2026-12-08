@@ -33,6 +33,17 @@ cd apps/web && pnpm dev
 
 Vite は `/api` を `127.0.0.1:25392` にプロキシする。画面パスは `/menu`、`/orders`、`/shop/orders`、`/driver/deliveries`、`/admin/menu` など。
 
+## 規模（30,000 行超）
+
+フランチャイズ規模の題材データを `data/catalog/` に置く（**4,200 件のピザ SKU** + サイド・ドリンク・トッピング・郵便番号エリア）。生成は `pnpm generate:catalog`。メモリに載せる件数は seed 時の環境変数で制御する。
+
+```bash
+pnpm generate:catalog          # data/catalog/*.mjs を再生成
+PIZZA_INCLUDE_FRANCHISE_CATALOG=1 PIZZA_FRANCHISE_LIMIT=800 pnpm seed
+```
+
+API: `GET /api/catalog/franchise/meta`, `GET /api/catalog/franchise/menu?offset=&limit=&q=`。Web: `/catalog/franchise`。
+
 ## 業務ルールの実装状況
 
 | ルール | 状態 |
