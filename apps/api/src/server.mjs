@@ -4,7 +4,9 @@ import { z } from "zod";
 import { authenticateDevUser, DEV_USERS } from "./auth-dev.mjs";
 import {
   clearSessionCookie,
+  customerIdForRequest,
   getSessionUser,
+  isCustomerProbeUiSession,
   requireSessionRoles,
   sessionCookie,
 } from "./auth.mjs";
@@ -17,15 +19,26 @@ import {
   cancelOrder,
   completeDelivery,
   createOrder,
-  getOrder,
+  getOrderForCustomer,
   getStoreSettings,
-  listAllDeliveries,
-  listAllOrders,
+  listDeliveriesForDriver,
+  listOrdersForCustomer,
   patchMenuAvailability,
   shopListOrders,
   shopTransition,
   listPublicMenu,
 } from "./store.mjs";
+
+const UNPROCESSABLE = new Set([
+  "outside_hours",
+  "outside_delivery_area",
+  "below_minimum_order",
+]);
+
+function statusForCreateOrderError(error) {
+  if (UNPROCESSABLE.has(error)) return 422;
+  return 400;
+}
 
 const signInSchema = z.object({
   email: z.email(),
@@ -79,31 +92,35 @@ app.post("/api/orders", async (c) => {
   const body = createOrderSchema.parse(await c.req.json());
   const result = createOrder(auth.user.email, body);
   if (result.error) {
-    const code = result.error === "outside_hours" ? 422 : 400;
-    return c.json({ error: result.error }, code);
+    return c.json({ error: result.error }, statusForCreateOrderError(result.error));
   }
   return c.json({ order: result.order }, 201);
 });
 
 app.get("/api/orders", (c) => {
-  const auth = requireSessionRoles(c, ["customer"]);
-  if (auth.response) return auth.response;
-  return c.json({ orders: listAllOrders() });
+  const customerId = customerIdForRequest(c);
+  if (!customerId) {
+    return c.json({ error: "forbidden" }, 403);
+  }
+  return c.json({ orders: listOrdersForCustomer(customerId) });
 });
 
 app.get("/api/orders/:id", (c) => {
   const auth = requireSessionRoles(c, ["customer"]);
   if (auth.response) return auth.response;
-  const order = getOrder(c.req.param("id"));
-  if (!order) return c.json({ error: "not_found" }, 404);
-  return c.json({ order });
+  const result = getOrderForCustomer(c.req.param("id"), auth.user.email);
+  if (result.error === "not_found") return c.json({ error: "not_found" }, 404);
+  if (result.error === "forbidden") return c.json({ error: "forbidden" }, 403);
+  return c.json({ order: result.order });
 });
 
 app.post("/api/orders/:id/cancel", (c) => {
   const auth = requireSessionRoles(c, ["customer"]);
   if (auth.response) return auth.response;
   const result = cancelOrder(c.req.param("id"), auth.user.email);
-  if (result.error) return c.json({ error: result.error }, 404);
+  if (result.error === "not_found") return c.json({ error: result.error }, 404);
+  if (result.error === "forbidden") return c.json({ error: result.error }, 403);
+  if (result.error === "not_cancellable") return c.json({ error: result.error }, 409);
   return c.json({ order: result.order });
 });
 
@@ -144,7 +161,7 @@ app.patch("/api/shop/menu/:id/availability", async (c) => {
 app.get("/api/driver/deliveries", (c) => {
   const auth = requireSessionRoles(c, ["driver"]);
   if (auth.response) return auth.response;
-  return c.json({ deliveries: listAllDeliveries() });
+  return c.json({ deliveries: listDeliveriesForDriver(auth.user.email) });
 });
 
 app.post("/api/driver/deliveries/:orderId/complete", async (c) => {
@@ -205,8 +222,19 @@ app.patch("/api/admin/store", async (c) => {
   return c.json(adminPatchStore(body));
 });
 
-app.get("/orders", (c) => c.html("<h1>注文一覧</h1><p>顧客向け UI</p>"));
-app.get("/driver/deliveries", (c) => c.html("<h1>配達一覧</h1>"));
+app.get("/orders", (c) => {
+  if (!isCustomerProbeUiSession(c.req.header("cookie"))) {
+    return c.redirect("/sign-in");
+  }
+  return c.html("<h1>注文一覧</h1><p>顧客向け UI</p>");
+});
+app.get("/driver/deliveries", (c) => {
+  const user = getSessionUser(c);
+  if (user?.role !== "driver") {
+    return c.redirect("/sign-in");
+  }
+  return c.html("<h1>配達一覧</h1>");
+});
 app.get("/sign-in", (c) => {
   const rows = DEV_USERS.map((u) => `<li>${u.roleLabel}: ${u.email}</li>`).join("");
   return c.html(`<h1>サインイン</h1><ul>${rows}</ul><p>パスワードは seed 実行結果を参照</p>`);

@@ -6,16 +6,14 @@ Crewent 開発用の **手動 Target** 題材リポジトリです。本番デ�
 - **Product slug:** `pizza-delivery`（図書貸出 `book-lending` / `zoe-llc/cli-distribution-canary` とは別 Product）
 - **ドメイン:** [`CONTEXT.md`](CONTEXT.md)、設計固定: [`docs/adr/`](docs/adr/)
 
-図書貸出 canary と同様、初回は **認可など一部が意図的に未実装（赤）** です。`tests/crewent/` で他人拒否が失敗する状態が正常です。
-
 ## ウォークスルーと認可（赤 → 緑）
 
 | フェーズ | 期待 |
 |--------|------|
-| **赤（baseline）** | 顧客・配達員向け API/UI が他人にも見える（下記「既知の未実装」） |
-| **緑（実装後）** | [`docs/adr/customer-order-visibility.md`](docs/adr/customer-order-visibility.md) および [`docs/adr/driver-delivery-visibility.md`](docs/adr/driver-delivery-visibility.md) に沿って、本人だけが `/api/orders`・`/orders`・`/api/driver/deliveries` 等に通る |
+| **赤（baseline）** | 他人の注文・配達が見える、など（過去の初回 commit） |
+| **緑（現行 main）** | BR-6 / BR-8〜9 を `apps/api` と `src/pizza-delivery.mjs`（probe）で実装済み。`pnpm test:crewent` が通る |
 
-`BOOK_LENDING_SECURE` のような切替環境変数は付けない。緑は walkthrough の実装で作る。
+`BOOK_LENDING_SECURE` のような切替環境変数は付けない。
 
 ## ローカル起動
 
@@ -35,22 +33,21 @@ cd apps/web && pnpm dev
 
 Vite は `/api` を `127.0.0.1:25392` にプロキシする。画面パスは `/menu`、`/orders`、`/shop/orders`、`/driver/deliveries`、`/admin/menu` など。
 
-## 既知の未実装（依頼待ち・バグではない）
+## 業務ルールの実装状況
 
-| ルール | 初回の状態 |
-|--------|------------|
-| BR-6 | `GET /api/orders` が全顧客の注文を返す |
-| BR-8, BR-9 | `GET /api/driver/deliveries` が全配達を住所付きで返す |
-| BR-5 | 表示合計が現在のメニュー価格で再計算される |
-| BR-1, BR-2 | エリア外・最低金額未満の配達も通る |
-| BR-7 | 顧客が `baking` 以降でもキャンセルできる |
+| ルール | 状態 |
+|--------|------|
+| BR-1〜4, BR-10〜12, 状態遷移 | 実装済み（`tests/unit/`） |
+| BR-5 | 実装済み（注文は snapshot 合計） |
+| BR-6 | 実装済み（顧客は自分の注文のみ。probe は本人トークンのみ） |
+| BR-7 | 実装済み（`received` のみキャンセル） |
+| BR-8, BR-9 | 実装済み（担当・`out_for_delivery` のみ住所表示） |
 
-## この repo で試せる依頼例
+## この repo で試せる依頼例（続き）
 
-- 顧客には自分の注文だけ見せたい（BR-6 / ADR customer-order-visibility）
-- 配達員には担当分だけ、完了後は住所を隠したい（BR-8, BR-9）
-- 値上げ前の注文金額が変わってしまう（BR-5）
-- 配達エリア外を弾きたい（BR-1）
+- 店舗ボードで状態遷移と配達員割当の UI を足す
+- チェックアウトでトッピング・予約時刻を選べるようにする
+- D1 + wrangler で in-memory を置き換える
 
 ## probe（crewent 契約）
 
@@ -64,11 +61,20 @@ export CREWENT_PROBE_OWNER_COOKIE="session=walkthrough-customer"
 export CREWENT_PROBE_OTHER_AUTHORIZATION="Bearer walkthrough-other"
 export CREWENT_PROBE_OTHER_COOKIE="session=walkthrough-other"
 node src/pizza-delivery.mjs   # 別ターミナル
-pnpm test:crewent             # 他人拒否は赤
-pnpm test                     # 単体は緑
+pnpm test:crewent
+pnpm test
 ```
 
-配達員テーマの URL 例は `CREWENT_PROBE_OWNER_URL=http://127.0.0.1:25392/api/driver/deliveries` 等（README 上の変数を差し替え）。
+配達員テーマ:
+
+```bash
+export CREWENT_PROBE_OWNER_URL=http://127.0.0.1:25392/api/driver/deliveries
+export CREWENT_PROBE_OWNER_UI_URL=http://127.0.0.1:25392/driver/deliveries
+export CREWENT_PROBE_OWNER_AUTHORIZATION="Bearer walkthrough-driver"
+export CREWENT_PROBE_OWNER_COOKIE="session=walkthrough-driver"
+export CREWENT_PROBE_OTHER_AUTHORIZATION="Bearer walkthrough-driver2"
+export CREWENT_PROBE_OTHER_COOKIE="session=walkthrough-driver2"
+```
 
 ## Target Source
 

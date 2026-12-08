@@ -1,4 +1,4 @@
-/** 注文状態遷移（ADR order-status-lifecycle / BR-7 の顧客キャンセルは API 側で未実装） */
+/** 注文状態遷移（ADR order-status-lifecycle） */
 
 const SHOP_TRANSITIONS = {
   received: ["accepted", "rejected"],
@@ -21,7 +21,7 @@ export function canShopTransition(from, to, order) {
   return true;
 }
 
-/** 顧客キャンセルが仕様上許可される状態（単体テスト用。API は初回 BR-7 未実装） */
+/** 顧客キャンセルが仕様上許可される状態 */
 export function canCustomerCancel(status) {
   return status === "received";
 }

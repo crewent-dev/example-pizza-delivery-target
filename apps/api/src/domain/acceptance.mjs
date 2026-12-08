@@ -1,10 +1,10 @@
-/** 注文確定時の検査（BR-4, BR-11, BR-12 実装。BR-1, BR-2 は初回未実装） */
+/** 注文確定時の検査（BR-1〜4, BR-11, BR-12） */
 
 const MAX_PIZZA_PER_ORDER = 10;
 
 /**
  * BR-4: sold_out / retired は注文不可
- * @param {{ availability: string }[]} menuItems
+ * @param {{ availability: string, id: string }[]} menuItems
  * @param {{ menuItemId: string }[]} lines
  */
 export function assertMenuAvailable(menuItems, lines) {
@@ -50,11 +50,16 @@ export function assertOpenHours(store, desiredTime) {
   return { ok: true };
 }
 
-/** BR-1 / BR-2: 初回未実装スタブ（常に通す） */
-export function assertDeliveryArea(_postalCode, _areas) {
+/** BR-1: 配達先郵便番号が配達エリア内 */
+export function assertDeliveryArea(postalCode, areas) {
+  if (!postalCode || !areas.includes(postalCode)) {
+    return { ok: false, error: "outside_delivery_area" };
+  }
   return { ok: true };
 }
 
-export function assertMinimumOrder(_subtotal, _minimum) {
+/** BR-2: 配達時の最低注文金額 */
+export function assertMinimumOrder(subtotal, minimum) {
+  if (subtotal < minimum) return { ok: false, error: "below_minimum_order" };
   return { ok: true };
 }

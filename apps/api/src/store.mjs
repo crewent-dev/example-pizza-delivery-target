@@ -5,12 +5,8 @@ import {
   assertOpenHours,
   assertPizzaLimit,
 } from "./domain/acceptance.mjs";
-import { canShopTransition } from "./domain/order-status.mjs";
-import {
-  deliveryFeeFor,
-  grandTotalFromSnapshots,
-  subtotalFromSnapshots,
-} from "./domain/pricing.mjs";
+import { canCustomerCancel, canShopTransition } from "./domain/order-status.mjs";
+import { deliveryFeeFor, subtotalFromSnapshots } from "./domain/pricing.mjs";
 import { assertCashOnDeliverySettlement } from "./domain/settlement.mjs";
 
 /** @type {{ openHour: number, closeHour: number, minimumOrder: number, prepMinutes: number, deliveryMinutes: number, deliveryAreas: string[] }} */
@@ -57,14 +53,10 @@ export function listOrdersForCustomer(customerId) {
     .map((o) => serializeOrder(o));
 }
 
-/** BR-5 欠陥: 表示のたびに現在価格で合計を再計算 */
+/** BR-5: 明細の確定時単価と snapshot から合計を返す */
 function serializeOrder(order) {
-  const lines = order.lines.map((line) => {
-    const menu = menuItems.get(line.menuItemId);
-    const unitPrice = menu?.category === "pizza" ? menu.prices?.[line.size] ?? line.unitPrice : menu?.price ?? line.unitPrice;
-    return { ...line, unitPrice };
-  });
-  const subtotal = subtotalFromSnapshots(lines);
+  const lines = order.lines.map((line) => ({ ...line }));
+  const subtotal = order.snapshotSubtotal;
   const deliveryFee = deliveryFeeFor(subtotal, order.fulfillment);
   return {
     id: order.id,
@@ -79,19 +71,6 @@ function serializeOrder(order) {
     lines,
     subtotal,
     deliveryFee,
-    total: subtotal + deliveryFee,
-    snapshotSubtotal: order.snapshotSubtotal,
-    snapshotTotal: order.snapshotTotal,
-  };
-}
-
-function snapshotOrder(order) {
-  const subtotal = order.snapshotSubtotal;
-  const deliveryFee = deliveryFeeFor(subtotal, order.fulfillment);
-  return {
-    ...serializeOrder(order),
-    subtotal,
-    deliveryFee,
     total: order.snapshotTotal,
   };
 }
@@ -100,6 +79,13 @@ export function getOrder(orderId) {
   const order = orders.find((o) => o.id === orderId);
   if (!order) return null;
   return serializeOrder(order);
+}
+
+export function getOrderForCustomer(orderId, customerId) {
+  const order = orders.find((o) => o.id === orderId);
+  if (!order) return { error: "not_found" };
+  if (order.customerId !== customerId) return { error: "forbidden" };
+  return { order: serializeOrder(order) };
 }
 
 export function createOrder(customerId, body) {
@@ -174,10 +160,12 @@ export function createOrder(customerId, body) {
   return { order: serializeOrder(order) };
 }
 
-/** BR-7 未実装: 状態を見ない */
-export function cancelOrder(orderId, _customerId) {
+/** BR-7: received のみキャンセル可 */
+export function cancelOrder(orderId, customerId) {
   const order = orders.find((o) => o.id === orderId);
   if (!order) return { error: "not_found" };
+  if (order.customerId !== customerId) return { error: "forbidden" };
+  if (!canCustomerCancel(order.status)) return { error: "not_cancellable" };
   order.status = "cancelled";
   return { order: serializeOrder(order) };
 }
@@ -227,21 +215,32 @@ export function patchMenuAvailability(menuId, availability) {
   return { item: { ...item } };
 }
 
-/** BR-8/9 未実装: 全配達を住所付きで返す */
-export function listAllDeliveries() {
-  return [...deliveries.values()].map((d) => ({
-    ...d,
-    order: serializeOrder(orders.find((o) => o.id === d.orderId)),
-  }));
+function serializeDeliveryView(del) {
+  const order = orders.find((o) => o.id === del.orderId);
+  if (!order) return null;
+  const base = {
+    orderId: del.orderId,
+    driverEmail: del.driverEmail,
+    status: order.status,
+    order: serializeOrder(order),
+  };
+  if (order.status !== "out_for_delivery") {
+    return { orderId: del.orderId, driverEmail: del.driverEmail, status: order.status };
+  }
+  return {
+    ...base,
+    address: del.address,
+    phone: del.phone,
+    postalCode: del.postalCode,
+  };
 }
 
+/** BR-8/9: 担当 × 配達中のみ住所付き */
 export function listDeliveriesForDriver(driverEmail) {
   return [...deliveries.values()]
     .filter((d) => d.driverEmail === driverEmail)
-    .map((d) => ({
-      orderId: d.orderId,
-      status: orders.find((o) => o.id === d.orderId)?.status,
-    }));
+    .map((d) => serializeDeliveryView(d))
+    .filter(Boolean);
 }
 
 export function completeDelivery(orderId, driverEmail, receivedAmount) {
@@ -290,13 +289,13 @@ export function adminPatchStore(patch) {
   return getStoreSettings();
 }
 
-/** probe / pizza-delivery.mjs 用の生データ */
-export function probeOrdersPayload() {
-  return { orders: listAllOrders() };
+/** probe: 指定顧客の注文だけ */
+export function probeOrdersPayload(customerEmail) {
+  return { orders: listOrdersForCustomer(customerEmail) };
 }
 
-export function probeDeliveriesPayload() {
-  return { deliveries: listAllDeliveries() };
+export function probeDeliveriesPayload(driverEmail) {
+  return { deliveries: listDeliveriesForDriver(driverEmail) };
 }
 
 export function resetSeedData() {

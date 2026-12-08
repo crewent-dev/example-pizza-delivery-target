@@ -6,6 +6,9 @@ export const DRIVER_BEARER = "Bearer walkthrough-driver";
 export const OTHER_DRIVER_BEARER = "Bearer walkthrough-driver2";
 
 export const CUSTOMER_EMAIL = "customer@pizza-delivery.local";
+export const CUSTOMER_SESSION = "walkthrough-customer";
+export const OTHER_CUSTOMER_SESSION = "walkthrough-other";
+export const DRIVER_SESSION = "walkthrough-driver";
 
 export function getSessionId(cookieHeader) {
   if (!cookieHeader) return null;
@@ -36,15 +39,63 @@ export function requireSessionRoles(c, roles) {
   return { user };
 }
 
-/** 顧客認証（probe）。初回 BR-6 未実装のため一覧フィルタには未使用 */
-export function isCustomerAuthorized(c) {
-  if (c.req.header("authorization") === CUSTOMER_BEARER) return true;
-  return getSessionId(c.req.header("cookie")) === "walkthrough-customer";
+/** Crewent probe: 題材の「本人」トークンだけ許可（他人は 403） */
+export function isCustomerProbeAuthorizedFromHeaders(authorization, cookieHeader) {
+  if (authorization === CUSTOMER_BEARER) return true;
+  return getSessionId(cookieHeader) === CUSTOMER_SESSION;
 }
 
+export function isCustomerProbeAuthorized(c) {
+  return isCustomerProbeAuthorizedFromHeaders(
+    c.req.header("authorization"),
+    c.req.header("cookie"),
+  );
+}
+
+/** probe UI: 本人 cookie のみ（他人は /sign-in へ） */
+export function isCustomerProbeUiSession(cookieHeader) {
+  return getSessionId(cookieHeader) === CUSTOMER_SESSION;
+}
+
+export function isDriverProbeAuthorizedFromHeaders(authorization, cookieHeader) {
+  if (authorization === DRIVER_BEARER) return true;
+  return getSessionId(cookieHeader) === DRIVER_SESSION;
+}
+
+export function isDriverProbeAuthorized(c) {
+  return isDriverProbeAuthorizedFromHeaders(
+    c.req.header("authorization"),
+    c.req.header("cookie"),
+  );
+}
+
+export function isDriverProbeUiSession(cookieHeader) {
+  return getSessionId(cookieHeader) === DRIVER_SESSION;
+}
+
+/** 本番相当: サインイン済み顧客のメール */
 export function customerIdForRequest(c) {
   const user = getSessionUser(c);
   if (user?.role === "customer") return user.email;
   if (c.req.header("authorization") === CUSTOMER_BEARER) return CUSTOMER_EMAIL;
+  if (getSessionId(c.req.header("cookie")) === CUSTOMER_SESSION) return CUSTOMER_EMAIL;
+  if (
+    c.req.header("authorization") === OTHER_CUSTOMER_BEARER ||
+    getSessionId(c.req.header("cookie")) === OTHER_CUSTOMER_SESSION
+  ) {
+    return "customer2@pizza-delivery.local";
+  }
+  return null;
+}
+
+export function driverEmailForRequest(c) {
+  const user = getSessionUser(c);
+  if (user?.role === "driver") return user.email;
+  if (c.req.header("authorization") === DRIVER_BEARER) {
+    return "driver@pizza-delivery.local";
+  }
+  if (getSessionId(c.req.header("cookie")) === DRIVER_SESSION) {
+    return "driver@pizza-delivery.local";
+  }
   return null;
 }

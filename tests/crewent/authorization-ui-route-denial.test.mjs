@@ -24,7 +24,10 @@ function assertAuthorizationDenied(response) {
   const location = response.headers.get("location");
   assert.ok(location, "Expected the denial redirect to include a Location header");
   const redirectLocation = new URL(location, required("CREWENT_PROBE_OWNER_UI_URL")).toString();
-  const expectedLocation = new URL(required("CREWENT_PROBE_DENIED_UI_LOCATION")).toString();
+  const expectedLocation = new URL(
+    required("CREWENT_PROBE_DENIED_UI_LOCATION"),
+    required("CREWENT_PROBE_OWNER_UI_URL"),
+  ).toString();
   assert.equal(redirectLocation, expectedLocation);
 }
 
