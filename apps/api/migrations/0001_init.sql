@@ -1,0 +1,4 @@
+-- D1 移行用参照スキーマ（初回は in-memory store）
+CREATE TABLE IF NOT EXISTS stores (id TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS menu_items (id TEXT PRIMARY KEY, name TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS orders (id TEXT PRIMARY KEY, customer_id TEXT NOT NULL, status TEXT NOT NULL);

@@ -1,0 +1,24 @@
+{
+  "name": "pizza-delivery-target",
+  "private": false,
+  "type": "module",
+  "scripts": {
+    "dev": "node src/pizza-delivery.mjs",
+    "db:migrate": "node scripts/db-migrate.mjs",
+    "seed": "node scripts/seed.mjs",
+    "start": "node apps/api/src/server.mjs",
+    "test": "node --test tests/unit/*.test.mjs",
+    "test:crewent": "node --test tests/crewent/*.test.mjs"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.14.0",
+    "hono": "^4.7.5",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "vite": "^6.0.0"
+  }
+}
